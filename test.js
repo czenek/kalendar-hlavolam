@@ -2,6 +2,19 @@
 const assert = require('assert');
 const P = require('./solver.js');
 const board = P.BOARD.flat();
+
+// index.html loads the scripts as name.js?v=<hash>, so that browsers never combine a new page with
+// an old cached script. `node test.js --stamp` updates the hashes.
+{
+  const fs = require('fs'), path = require('path'), page = path.join(__dirname, 'index.html');
+  const html = fs.readFileSync(page, 'utf8');
+  const stamped = html.replace(/src="(\w+\.js)(\?v=\w+)?"/g, (_, file) => {
+    const hash = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex');
+    return `src="${file}?v=${hash.slice(0, 8)}"`;
+  });
+  if (process.argv.includes('--stamp')) fs.writeFileSync(page, stamped);
+  else assert(html === stamped, 'Script versions in index.html are outdated, run: node test.js --stamp');
+}
 const canon = cells => { // orientation-independent form of a piece
   const forms = [];
   for (let i = 0; i < 8; i++) {
