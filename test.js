@@ -63,6 +63,12 @@ for (const labels of [['PRO', '25', 'Pá'], ['LED', '1', 'Po'], ['ČVC', '14', '
   const layout = [...mixed, ...other], lift = G.piecesToLift(all, layout);
   assert(G.matching(all, layout.filter(p => !lift.includes(p))).length > 0);
   if (G.matching(all, layout).length) assert.strictEqual(lift.length, 0);
+  // Dealt boards have the right number of pieces and can be finished.
+  for (const n of [2, 3, 5]) for (let i = 0; i < 20; i++) {
+    const dealt = G.deal(all, n);
+    assert.strictEqual(new Set(dealt.map(p => p.name)).size, n);
+    assert(G.matching(all, dealt).length > 0);
+  }
   console.log(`${labels.join(' ')}: ${all.length} solutions, longest step ${slowestStep.toFixed(0)} ms`);
 }
 console.log(`${total} combinations, ${unsolved.length} unsolvable, slowest ${slowest.toFixed(0)} ms`);

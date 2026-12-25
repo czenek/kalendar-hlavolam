@@ -54,6 +54,20 @@
     return best;
   }
 
-  const api = { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest };
+  // A random started board with `count` pieces that can be finished. Of several random picks
+  // it takes the one with the most solutions left.
+  function deal(solutions, count) {
+    let best = null, bestLeft = 0;
+    for (let i = 0; i < 12; i++) {
+      const solution = solutions[Math.floor(Math.random() * solutions.length)];
+      const names = [...TRAY_ORDER];
+      while (names.length > count) names.splice(Math.floor(Math.random() * names.length), 1);
+      const pieces = names.map(name => pieceIn(solution, name)), left = matching(solutions, pieces).length;
+      if (left > bestLeft) { best = pieces; bestLeft = left; }
+    }
+    return best;
+  }
+
+  const api = { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest, deal };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);
