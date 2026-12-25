@@ -12,7 +12,7 @@ Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server 
 
 - **Date**: weekday, day and month are chosen independently, no year needed.
 - **Levels** (tiles below the board) start the game again with 0, 2, 3 or 5 pieces already laid
-  (Prázdná, Těžká, Střední, Lehká). Laid pieces are darker and fixed. Tapping the current level
+  (Prázdná, Těžká, Střední, Lehká). Laid pieces are faded and fixed. Tapping the current level
   removes only your own pieces; tapping it again deals a new task.
 - **Nápověda** (off by default) shows the number of remaining solutions, and **Přidat kostku** adds
   one piece at a time. When the layout cannot be finished, the pieces to lift turn red and the button

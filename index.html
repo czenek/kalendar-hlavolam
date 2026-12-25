@@ -13,7 +13,7 @@
     --bg: #e4e6e5; --fg: #25211e; --muted: #5f605d; --line: #b9bdba; --surface: #f4f5f4;
     --accent: #1d5f63; --on-accent: #ffffff; --bad: #a92f22;
     --frame: #7b4a26; --field: #f3e9d8; --cell: #dfd0b6; --ink: #7d4217;
-    --piece: #b0733c; --given: #87532b; --edge: #4f2c14; --new: #d9a050; --wrong: #c9604c; --ghost: #1d5f63;
+    --piece: #b0733c; --given: #d2ab7e; --given-edge: #a98257; --edge: #4f2c14; --new: #d9a050; --wrong: #c9604c; --ghost: #1d5f63;
     --font: Jost, Futura, "Century Gothic", system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -42,7 +42,9 @@
   #board .covered { opacity: .38; }
   .piece .side { fill: var(--edge); stroke: var(--edge); }
   .piece .top { fill: var(--piece); stroke: var(--piece); }
+  /* Fixed pieces: the same wood, only faded. */
   .piece.given .top { fill: var(--given); stroke: var(--given); }
+  .piece.given .side { fill: var(--given-edge); stroke: var(--given-edge); }
   .piece.new .top { fill: var(--new); stroke: var(--new); }
   .piece.wrong .top { fill: var(--wrong); stroke: var(--wrong); }
   .piece.preview { opacity: .55; }
@@ -51,17 +53,11 @@
   .piece.loose .side { stroke: var(--wrong); fill: var(--wrong); stroke-width: 30; transform: none; }
   .piece path { stroke-linejoin: round; }
 
-  /* Celebration: pieces hop in a wave, the date bounces, confetti flies on a canvas above the page. */
-  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
-  #board.party .piece, #board.party .date { transform-box: fill-box; transform-origin: center; }
-  #board.party .piece { animation: hop .6s ease-in-out calc(var(--i) * 70ms) 2; }
-  #board.party .date { animation: bounce .6s ease-in-out 4; }
   #board.dealing .given { animation: drop .35s cubic-bezier(.3, 1.3, .6, 1) calc(var(--i) * 90ms) backwards; }
+  #board.adding .fresh { animation: drop .35s cubic-bezier(.3, 1.3, .6, 1); }
   @keyframes drop { from { transform: translateY(-70px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { #board.dealing .given { animation: none; } #levels button, #levels span { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #board.dealing .given, #board.adding .fresh { animation: none; } #levels button, #levels span { transition: none; } }
   #status.done { font-size: 1.5rem; font-weight: 600; color: var(--accent); }
-  @keyframes hop { 40% { transform: translateY(-16px) rotate(4deg) scale(1.05); } 75% { transform: translateY(3px) rotate(-2deg); } }
-  @keyframes bounce { 50% { transform: scale(1.3); } }
 
   #stage { position: relative; }
   #menu { position: absolute; z-index: 5; display: flex; gap: 6px; transform: translate(-50%, -50%); }
@@ -196,11 +192,11 @@
       const x = i % COLS * S, y = Math.floor(i / COLS) * S, chosen = labels.includes(label);
       s += `<rect x="${x}" y="${y}" width="${S + .5}" height="${S + .5}" fill="var(${chosen ? '--field' : '--cell'})"/>`;
       if (painted.includes(i)) s += `<rect x="${x + 6}" y="${y + 6}" width="${S - 12}" height="${S - 12}" rx="10" fill="var(--new)"/>`;
-      s += `<text class="${chosen ? 'date' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
+      s += `<text class="${chosen ? '' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
     });
     const active = p => selected && p.name === selected.name;
     for (const p of [...placed.filter(p => !active(p)), ...placed.filter(active)]) {
-      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.given ? 'given' : p.name === fresh ? 'new' : '') + (active(p) ? ' selected' : ''), Math.min(...p.ids) % COLS);
+      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.given ? 'given' : p.name === fresh ? 'fresh' : '') + (active(p) ? ' selected' : ''), Math.min(...p.ids) % COLS);
     }
     if (selected && selected.loose) s += pieceSvg(selected.loose, 'new loose');
     if (preview) s += pieceSvg(cellsOf(preview), 'preview');
@@ -264,66 +260,35 @@
   }
 
   // ---------- Celebration ----------
-  // Runs only when the last piece was placed by hand.
+  // Pieces shimmer in pastel colors, only when the last one was placed by hand.
   const isDone = () => placed.length === TRAY_ORDER.length;
-  let partyTimer = 0;
+  const PASTELS = ['#f7a8bf', '#fbc08f', '#f8e08a', '#c6e693', '#96dfb6', '#8fdbe6', '#9dc6f6', '#b3b0f4', '#d5a9ef', '#f3a9dc'];
+  let partyTimer = 0, shimmer = [];
 
-  function endHopping() {
+  function endParty() {
     clearTimeout(partyTimer);
-    $('board').classList.remove('party', 'dealing');
+    shimmer.forEach(a => a.cancel());
+    shimmer = [];
+    $('board').classList.remove('dealing', 'adding');
+  }
+
+  // Lets the dealt pieces or the suggested one fall onto the board.
+  function dropPieces(className, duration) {
+    endParty();
+    $('board').classList.add(className);
+    partyTimer = setTimeout(endParty, duration);
   }
 
   function celebrate() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    endHopping();
-    $('board').classList.add('party');
-    partyTimer = setTimeout(endHopping, 2600);
-    throwConfetti();
-  }
-
-  // Confetti are tiny copies of the pieces, thrown up from both sides of the board.
-  function throwConfetti() {
-    const old = $('confetti');
-    if (old) old.remove();
-    const canvas = document.createElement('canvas'), ratio = Math.min(devicePixelRatio || 1, 2);
-    const width = innerWidth, height = innerHeight, box = $('board').getBoundingClientRect();
-    canvas.id = 'confetti';
-    canvas.setAttribute('aria-hidden', 'true');
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
-    document.body.append(canvas);
-    const ctx = canvas.getContext('2d'), style = getComputedStyle(document.documentElement);
-    const colors = ['--piece', '--new', '--wrong', '--accent', '--field'].map(v => style.getPropertyValue(v).trim());
-    const random = (a, b) => a + Math.random() * (b - a);
-    const bits = Array.from({ length: 90 }, (_, i) => {
-      const left = i % 2 === 0, cells = normalize(PIECES[TRAY_ORDER[i % 10]].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c]] : []))));
-      const [h, w] = sizeOf(cells);
-      return {
-        cells, h, w, color: colors[Math.floor(i / 2) % colors.length], size: random(4, 7), delay: random(0, .7),
-        x: left ? box.left : box.right, y: box.bottom, vx: random(.05, .75) * box.width * (left ? 1 : -1), vy: -random(.75, 1.35) * Math.max(box.bottom, 300) * 1.5,
-        angle: random(0, 6.3), spin: random(-6, 6),
-      };
+    endParty();
+    // All pieces step through the same colors from different starts, so no two ever match.
+    shimmer = [...$('board').querySelectorAll('.piece')].map((piece, i) => {
+      const top = piece.querySelector('.top'), own = getComputedStyle(top).fill;
+      const colors = [own, ...Array.from({ length: 11 }, (_, step) => PASTELS[(i + 3 * step) % PASTELS.length]), own];
+      return top.animate({ fill: colors, stroke: colors }, { duration: 6000 });
     });
-    const start = performance.now(), LENGTH = 4.2;
-    (function frame(now) {
-      const t = Math.max(0, now - start) / 1000;
-      if (t > LENGTH || !canvas.isConnected) return canvas.remove();
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.globalAlpha = Math.min(1, (LENGTH - t) / .6);
-      for (const b of bits) {
-        const a = t - b.delay;
-        if (a < 0) continue;
-        const slow = (1 - Math.exp(-1.1 * a)) / 1.1; // air resistance
-        ctx.save();
-        ctx.translate(b.x + b.vx * slow, b.y + b.vy * slow + 260 * a * a);
-        ctx.rotate(b.angle + b.spin * a);
-        ctx.fillStyle = b.color;
-        for (const [r, c] of b.cells) ctx.fillRect((c - b.w / 2) * b.size, (r - b.h / 2) * b.size, b.size + .4, b.size + .4);
-        ctx.restore();
-      }
-      requestAnimationFrame(frame);
-    })(start);
+    partyTimer = setTimeout(endParty, 6100);
   }
 
   // ---------- State ----------
@@ -395,6 +360,7 @@
     if (!piece) return;
     shapes[piece.name] = normalize(cellsOf(piece.ids));
     change([...placed, piece], piece.name);
+    dropPieces('adding', 400);
   }
 
   function setHelp(on) {
@@ -607,7 +573,7 @@
   }
 
   // Any touch outside the board closes the selection (undo handles it itself).
-  document.addEventListener('pointerdown', e => { endHopping(); if (!e.target.closest('#stage, #undo')) deselect(); }, true);
+  document.addEventListener('pointerdown', e => { endParty(); if (!e.target.closest('#stage, #undo')) deselect(); }, true);
   onTap('turn', () => turnSelected(rotate));
   onTap('mirror', () => turnSelected(mirror));
   onTap('help', () => setHelp(!help));
@@ -628,9 +594,7 @@
     const pieces = deal(solutions, count).map(p => ({ ...p, given: true }));
     pieces.forEach(p => { shapes[p.name] = normalize(cellsOf(p.ids)); });
     change(pieces);
-    endHopping();
-    $('board').classList.add('dealing');
-    partyTimer = setTimeout(endHopping, 1300);
+    dropPieces('dealing', 1300);
   }
   for (const [count] of LEVELS) onTap('level' + count, () => startLevel(count));
 
