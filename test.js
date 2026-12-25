@@ -82,6 +82,14 @@ for (const labels of [['PRO', '25', 'Pá'], ['LED', '1', 'Po'], ['ČVC', '14', '
     assert.strictEqual(new Set(dealt.map(p => p.name)).size, n);
     assert(G.matching(all, dealt).length > 0);
   }
+  // Browsing goes through every solution once and returns to the first one.
+  for (const list of [all, ...[1, 2, 3, 4, 6].map(n => all.slice(0, n))]) {
+    const seen = new Set();
+    let current = list[0];
+    do { seen.add(current); current = G.another(list, current); } while (!seen.has(current));
+    assert.strictEqual(seen.size, list.length);
+    assert.strictEqual(current, list[0]);
+  }
   console.log(`${labels.join(' ')}: ${all.length} solutions, longest step ${slowestStep.toFixed(0)} ms`);
 }
 console.log(`${total} combinations, ${unsolved.length} unsolvable, slowest ${slowest.toFixed(0)} ms`);

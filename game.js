@@ -68,6 +68,15 @@
     return best;
   }
 
-  const api = { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest, deal };
+  // The solution to show after `current`. Repeated calls go through all of them before any returns;
+  // the long stride is there because neighbours in the list differ in a few pieces only.
+  function another(solutions, current) {
+    const n = solutions.length, gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    let stride = Math.max(1, Math.round(n * .38));
+    while (gcd(stride, n) > 1) stride++;
+    return solutions[(solutions.indexOf(current) + stride) % n];
+  }
+
+  const api = { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest, deal, another };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);

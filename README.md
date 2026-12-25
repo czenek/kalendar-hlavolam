@@ -11,12 +11,17 @@ Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server 
 ## Use
 
 - **Date**: weekday, day and month are chosen independently, no year needed.
+  The arrows around **Dnes** move by one day, the weekday included; the nearest year in which the date falls on
+  that weekday decides whether February has 29 days.
 - **Levels** (tiles below the board) start the game again with 0, 2, 3 or 5 pieces already laid
   (Prázdná, Těžká, Střední, Lehká). Laid pieces are faded and fixed. Tapping the current level
   removes only your own pieces; tapping it again deals a new task.
 - **Nápověda** (off by default) shows the number of remaining solutions, and **Přidat kostku** adds
   one piece at a time. When the layout cannot be finished, the pieces to lift turn red and the button
   lifts them. With it off there are no checks.
+- **Ukaž další řešení (2/81)** replaces that button once the board is finished: each tap shows another solution of
+  the same task, keeping the pieces laid by the level. The counter says which one is on the board, 1 being your own;
+  all of them are shown before any repeats. With a single solution the button is disabled (1/1).
 - **Own pieces**: drag from the tray, or draw the five cells on the board. The first tap selects a piece
   and shows a button for mirroring it, further taps turn it, on the board as well as in the tray.
   A piece that does not fit stays loose until it is turned or moved; a tap elsewhere puts it back.

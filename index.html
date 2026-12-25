@@ -32,10 +32,17 @@
   button:disabled { opacity: .4; cursor: default; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  h1 { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  /* The date shrinks on phones so that even the longest one leaves room for the arrows beside it. */
+  h1 { margin: 0; font-size: clamp(1.125rem, (100vw - 189px) * .11, 1.5rem); font-weight: 600; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   h1 select { appearance: none; -webkit-appearance: none; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; padding: 4px 0; cursor: pointer; field-sizing: content; }
   h1 option { background: var(--surface); color: var(--fg); font-size: 1rem; }
-  #today { margin-left: auto; min-height: 38px; font-size: 1rem; font-weight: 400; }
+  /* One control in three parts; it keeps its place on the right, so the arrows stay under the finger. */
+  #steps { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 1rem; font-weight: 400; }
+  #steps button { min-height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; touch-action: manipulation; }
+  #steps button:focus-visible { outline-offset: -2px; }
+  #steps #today { border-inline: 1px solid var(--line); border-radius: 0; }
+  #steps .icon { width: 18px; height: 18px; margin: auto; }
+  @media (max-width: 350px) { #steps, #steps button { flex: 1 0 auto; } #steps { min-width: 100%; } }
 
   #board { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
   #board text { text-anchor: middle; dominant-baseline: central; font-family: var(--font); font-weight: 600; fill: var(--ink); pointer-events: none; }
@@ -104,7 +111,11 @@
     <select id="weekday" aria-label="Den v týdnu"></select>
     <select id="day" aria-label="Den"></select>
     <select id="month" aria-label="Měsíc"></select>
-    <button id="today">Dnes</button>
+    <span id="steps" role="group" aria-label="Posun data">
+      <button id="previous" aria-label="Předchozí den" title="Předchozí den"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="today">Dnes</button>
+      <button id="next" aria-label="Následující den" title="Následující den"><svg class="icon" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </span>
   </h1>
   <div id="stage">
     <svg id="board" viewBox="0 0 752 512" role="img" aria-label="Deska s kostkami"></svg>
@@ -123,10 +134,10 @@
   <button id="add"></button>
 </main>
 <script src="solver.js?v=0626972b"></script>
-<script src="game.js?v=b303438e"></script>
+<script src="game.js?v=18b080d3"></script>
 <script>
   const { BOARD, ROWS, COLS, PIECES, MONTHS, WEEKDAYS, labelsForDate } = Puzzle;
-  const { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest, deal } = Game;
+  const { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, pieceIn, suggest, deal, another } = Game;
   const MONTH_NAMES = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
   const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   const WEEKDAY_NAMES = { Po: 'Pondělí', Út: 'Úterý', St: 'Středa', Čt: 'Čtvrtek', Pá: 'Pátek', So: 'Sobota', Ne: 'Neděle' };
@@ -138,7 +149,8 @@
   let labels;                       // the three visible cells: [month, day, weekday]
   let placed = [];                  // [{ name, ids, given }] in the order they were placed; given = fixed start
   let solutions = [], solving = 0;  // solving = running timer id, 0 when all solutions are known
-  let fresh = null;                 // name of the piece added by the last hint
+  let fresh = [];                   // names of the pieces laid by the last hint or by showing another solution
+  let shown = 1;                    // position while browsing the solutions of a finished board, 1 = the player's own
   let painted = [], note = '';      // cells being drawn by finger, one-off message
   let preview = null, drag = null;
   let tipSeen = false;
@@ -199,7 +211,7 @@
     });
     const active = p => selected && p.name === selected.name;
     for (const p of [...placed.filter(p => !active(p)), ...placed.filter(active)]) {
-      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.given ? 'given' : p.name === fresh ? 'fresh' : '') + (active(p) ? ' selected' : ''), Math.min(...p.ids) % COLS);
+      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.given ? 'given' : fresh.includes(p.name) ? 'fresh' : '') + (active(p) ? ' selected' : ''), Math.min(...p.ids) % COLS);
     }
     if (selected && selected.loose) s += pieceSvg(selected.loose, 'new loose');
     if (preview) s += pieceSvg(cellsOf(preview), 'preview');
@@ -256,7 +268,7 @@
     $('mirror').style.top = `${(y * S + M) / (ROWS * S + 2 * M) * 100}%`;
   }
 
-  const pieces = n => `${n} ${n === 1 ? 'kostku' : n < 5 ? 'kostky' : 'kostek'}`;
+  const pieces = n => (n === 1 ? 'kostku' : `${n} ${n < 5 ? 'kostky' : 'kostek'}`);
 
   const looseCells = () => selected && selected.loose;
 
@@ -264,6 +276,9 @@
     const candidates = matching(solutions, placed), done = placed.length === TRAY_ORDER.length;
     return { candidates, done, lift: solving || candidates.length ? [] : piecesToLift(matching(solutions, placed.filter(p => p.given)), placed) };
   }
+
+  // All solutions that keep the pieces laid at the start.
+  const sameTask = () => matching(solutions, placed.filter(p => p.given));
 
   function render() {
     const { candidates, done, lift } = situation(), blocked = help && !looseCells() && lift.length > 0;
@@ -276,11 +291,12 @@
     $('status').textContent = note || (done ? 'Hotovo!'
       : !help || looseCells() ? ''
       : solving ? 'Počítám…'
-      : blocked ? 'Takhle už to nevyjde.'
       : `${candidates.length} řešení`);
+    if (!done) shown = 1;
+    const count = done && !solving ? sameTask().length : 0;
     $('add').hidden = !help;
-    $('add').textContent = blocked ? `Zvednout ${pieces(lift.length)}` : 'Přidat kostku';
-    $('add').disabled = done || !!solving;
+    $('add').textContent = done ? `Ukaž další řešení${count ? ` (${shown}/${count})` : ''}` : blocked ? `Odebrat ${pieces(lift.length)}` : 'Přidat kostku';
+    $('add').disabled = count === 1 || !!solving;
     const given = placed.filter(p => p.given).length;
     for (const [count] of LEVELS) {
       $('level' + count).setAttribute('aria-pressed', count === given);
@@ -356,7 +372,7 @@
 
   function turnSelected(how) {
     if (!selected) return;
-    fresh = null;
+    fresh = [];
     shapes[selected.name] = how(shapes[selected.name]);
     settle(1.2);
     if (selected) animateTurn($('board').querySelector('.selected, .loose'), how);
@@ -370,10 +386,10 @@
     render();
   }
 
-  function change(next, newPiece = null) {
+  function change(next, newPieces = []) {
     selected = null;
     placed = next;
-    fresh = newPiece;
+    fresh = newPieces;
     painted = [];
     note = '';
     render();
@@ -393,13 +409,23 @@
     const piece = suggest(candidates, placed);
     if (!piece) return;
     shapes[piece.name] = normalize(cellsOf(piece.ids));
-    change([...placed, piece], piece.name);
+    change([...placed, piece], [piece.name]);
+    dropPieces('adding', 400);
+  }
+
+  // On a finished board: only the pieces that lie elsewhere in the next solution fall onto it.
+  function showAnother() {
+    const all = sameTask(), next = another(all, matching(solutions, placed)[0]);
+    shown = shown % all.length + 1;
+    const kept = placed.filter(p => p.ids.every(i => next[i] === p.name));
+    const moved = placed.filter(p => !kept.includes(p)).map(p => pieceIn(next, p.name));
+    change([...kept, ...moved], moved.map(p => p.name));
     dropPieces('adding', 400);
   }
 
   function setHelp(on) {
     help = on;
-    fresh = null;
+    fresh = [];
     note = '';
     render();
   }
@@ -425,10 +451,20 @@
     placed = pieces;
     painted = [];
     selected = null;
-    fresh = null;
+    fresh = [];
     note = '';
     solveDate();
     render();
+  }
+
+  // Moves by whole days, the weekday included. The board has no year, so the nearest one in which
+  // the chosen date falls on the chosen weekday decides whether February has 29 days.
+  function shiftDate(days) {
+    const month = MONTHS.indexOf(labels[0]), day = +labels[1], thisYear = new Date().getFullYear();
+    for (let k = 0; ; k++) {
+      const year = thisYear + (k % 2 ? (k + 1) / 2 : -k / 2); // this year, next, previous, …
+      if (String(labelsForDate(new Date(year, month, day))) === String(labels)) return setDate(labelsForDate(new Date(year, month, day + days)));
+    }
   }
 
   // Remembers today's work, so that locking the phone does not lose it.
@@ -596,6 +632,8 @@
   $('month').innerHTML = MONTHS.map((m, i) => `<option value="${m}">${MONTH_NAMES[i]}</option>`).join('');
   for (const id of ['weekday', 'day', 'month']) $(id).onchange = () => setDate([$('month').value, $('day').value, $('weekday').value]);
   onTap('today', () => setDate(labelsForDate(new Date())));
+  onTap('previous', () => shiftDate(-1));
+  onTap('next', () => shiftDate(1));
   // Reacts when the finger lifts: browsers may drop the click that follows a drag.
   // A click without a preceding touch (keyboard, screen reader) works too.
   function onTap(id, action) {
@@ -614,7 +652,7 @@
   onTap('flip', () => turnInTray(tapped, mirror));
   onTap('mirror', () => turnSelected(mirror));
   onTap('help', () => setHelp(!help));
-  onTap('add', () => { deselect(); addOrLift(); });
+  onTap('add', () => { deselect(); if (isDone()) showAnother(); else addOrLift(); });
 
 
   // Four tiles, more of them filled the more pieces are already laid; each starts the game again.
