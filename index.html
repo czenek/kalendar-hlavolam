@@ -121,7 +121,7 @@
     <svg id="board" viewBox="0 0 752 512" role="img" aria-label="Deska s kostkami"></svg>
     <button id="mirror" class="mirror" aria-label="Převrátit" title="Převrátit" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
   </div>
-  <div id="levels" role="group" aria-label="Začít znovu"></div>
+  <div id="levels" role="group" aria-label="Obtížnost"></div>
   <p id="tip">Klepnutím kostku vybereš, dalším ji otočíš. Na desku ji přetáhni nebo nakresli.</p>
   <div id="traybox">
     <div id="tray"></div>
@@ -141,7 +141,7 @@
   const MONTH_NAMES = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
   const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   const WEEKDAY_NAMES = { Po: 'Pondělí', Út: 'Úterý', St: 'Středa', Čt: 'Čtvrtek', Pá: 'Pátek', So: 'Sobota', Ne: 'Neděle' };
-  const LEVELS = [[0, 'Prázdná'], [2, 'Těžká'], [3, 'Střední'], [5, 'Lehká']]; // pieces laid at the start
+  const LEVELS = [[5, 'Lehká'], [3, 'Střední'], [2, 'Těžká'], [0, 'Nejtěžší']]; // pieces laid at the start
   const S = 80, M = 16; // cell size and frame width in board units
   const board = BOARD.flat();
   const $ = id => document.getElementById(id);
@@ -655,9 +655,10 @@
   onTap('add', () => { deselect(); if (isDone()) showAnother(); else addOrLift(); });
 
 
-  // Four tiles, more of them filled the more pieces are already laid; each starts the game again.
-  $('levels').innerHTML = LEVELS.map(([count, name], filled) => {
-    const tiles = [[0, 13], [13, 13], [0, 0], [13, 0]].map(([x, y], i) => `<rect class="${i < filled ? 'filled' : ''}" x="${x}" y="${y}" width="11" height="11" rx="2.5"/>`).join('');
+  // Brown tiles stand for the pieces left to the player, brown like those in the tray: more of them, harder task.
+  // Each button starts the game again.
+  $('levels').innerHTML = LEVELS.map(([count, name], level) => {
+    const tiles = [[0, 13], [13, 13], [0, 0], [13, 0]].map(([x, y], i) => `<rect class="${i <= level ? 'filled' : ''}" x="${x}" y="${y}" width="11" height="11" rx="2.5"/>`).join('');
     return `<button id="level${count}" aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24">${tiles}</svg><span>${name}</span></button>`;
   }).join('');
 
