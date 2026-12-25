@@ -3,7 +3,7 @@
 Helper for a wooden calendar puzzle: place 10 pieces on the board so that only the chosen
 month, day and weekday stay visible.
 
-**Live:** https://czenek.github.io/Kalendar-hlavolam/ (GitHub Pages, served from `main`)
+**Live:** https://czenek.github.io/kalendar-hlavolam/ (GitHub Pages, served from `main`)
 
 Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server or internet needed
 (the Jost font loads from Google Fonts when online, otherwise a system font is used).
