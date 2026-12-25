@@ -52,6 +52,7 @@
   .piece.loose { opacity: .8; }
   .piece.loose .side { stroke: var(--wrong); fill: var(--wrong); stroke-width: 30; transform: none; }
   .piece path { stroke-linejoin: round; }
+  .piece { transform-box: fill-box; transform-origin: center; }
 
   #board.dealing .given { animation: drop .35s cubic-bezier(.3, 1.3, .6, 1) calc(var(--i) * 90ms) backwards; }
   #board.adding .fresh { animation: drop .35s cubic-bezier(.3, 1.3, .6, 1); }
@@ -60,15 +61,14 @@
   #status.done { font-size: 1.5rem; font-weight: 600; color: var(--accent); }
 
   #stage { position: relative; }
-  #menu { position: absolute; z-index: 5; display: flex; gap: 6px; transform: translate(-50%, -50%); }
-  #menu button { width: 50px; height: 50px; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 10px rgb(0 0 0 / .35); touch-action: manipulation; }
+  /* The mirror button sits beside the selected piece, on the board and in the tray alike. */
+  .mirror { position: absolute; z-index: 5; transform: translate(-50%, -50%); width: 38px; height: 38px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 6px rgb(0 0 0 / .35); touch-action: manipulation; }
+  .mirror svg { width: 21px; height: 21px; }
   .icon { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   #status { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   #status.bad { color: var(--bad); font-weight: 500; }
-  .controls { display: flex; gap: 8px; }
-  #undo { flex: none; width: 50px; padding: 0; display: grid; place-items: center; }
-  #levels { flex: 1; min-width: 0; display: flex; padding: 3px; border-radius: 12px; background: var(--line); }
+  #levels { display: flex; padding: 3px; border-radius: 12px; background: var(--line); }
   #levels button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; transition: flex-grow .2s ease-out; }
   #levels span { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .2s ease-out, opacity .2s, margin .2s; }
   #levels [aria-pressed="true"] { flex-grow: 2.6; }
@@ -85,11 +85,13 @@
   @media (prefers-reduced-motion: reduce) { #help i, #help i::after { transition: none; } }
   #add { width: 100%; min-height: 54px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
   #tip { margin: 0; color: var(--muted); }
+  #traybox { position: relative; }
   #tray.target { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
   #tray { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   #tray button { border: 0; background: none; padding: 0; aspect-ratio: 1; touch-action: none; cursor: grab; }
   #tray button svg { display: block; width: 100%; height: 100%; pointer-events: none; }
   #tray button:disabled { opacity: .13; cursor: default; }
+  #tray .selected .side { stroke-width: 54; }
   #tray button.dragged { opacity: .2; }
   #ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 20; overflow: visible; filter: drop-shadow(0 6px 6px rgb(0 0 0 / .35)); }
   @media (min-width: 560px) { #tray { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
@@ -105,17 +107,14 @@
   </h1>
   <div id="stage">
     <svg id="board" viewBox="0 0 752 512" role="img" aria-label="Deska s kostkami"></svg>
-    <div id="menu" hidden>
-      <button id="turn" aria-label="Otočit" title="Otočit"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.500M20 3.500v5h-5"/></svg></button>
-      <button id="mirror" aria-label="Převrátit" title="Převrátit"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
-    </div>
+    <button id="mirror" class="mirror" aria-label="Převrátit" title="Převrátit" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
   </div>
-  <div class="controls">
-    <div id="levels" role="group" aria-label="Začít znovu"></div>
-    <button id="undo" aria-label="Zpět" title="Zpět"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12"/></svg></button>
+  <div id="levels" role="group" aria-label="Začít znovu"></div>
+  <p id="tip">Klepnutím kostku otočíš, tažením ji položíš. Nebo ji na desce nakresli.</p>
+  <div id="traybox">
+    <div id="tray"></div>
+    <button id="flip" class="mirror" aria-label="Převrátit" title="Převrátit" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
   </div>
-  <p id="tip">Přetáhni na desku, klepnutím otočíš. Nebo kostku na desce nakresli.</p>
-  <div id="tray"></div>
   <div class="helprow">
     <button id="help" role="switch"><i></i>Nápověda</button>
     <p id="status" role="status"></p>
@@ -137,14 +136,15 @@
 
   let labels;                       // the three visible cells: [month, day, weekday]
   let placed = [];                  // [{ name, ids, given }] in the order they were placed; given = fixed start
-  let history = [];                 // previous values of `placed` for undo
   let solutions = [], solving = 0;  // solving = running timer id, 0 when all solutions are known
   let fresh = null;                 // name of the piece added by the last hint
   let painted = [], note = '';      // cells being drawn by finger, one-off message
   let preview = null, drag = null;
   let tipSeen = false;
+  let lastTap = null;               // last tap on the board: { x, y, time }
+  let tapped = null;                // piece tapped last in the tray
   let help = false;                 // true = show checks, the number of solutions and hints
-  // Selected piece: { name, x, y (centre in cells), before (placed at selection), changed, loose }.
+  // Selected piece: { name, x, y (centre in cells), before (placed at selection), loose }.
   // loose = cells it lies over when it does not fit; it is then not in `placed`.
   let selected = null;
   const shapes = {};                // current orientation of each piece as [row, column] cells
@@ -158,6 +158,8 @@
   }
   const rotate = cells => normalize(cells.map(([r, c]) => [c, -r]));
   const mirror = cells => normalize(cells.map(([r, c]) => [r, -c]));
+
+
   const cellsOf = ids => ids.map(i => [Math.floor(i / COLS), i % COLS]);
   const sizeOf = cells => [Math.max(...cells.map(c => c[0])) + 1, Math.max(...cells.map(c => c[1])) + 1];
   TRAY_ORDER.forEach(name => {
@@ -208,20 +210,42 @@
       const button = $('tray').children[i], [h, w] = sizeOf(shapes[name]), box = 5 * S;
       button.disabled = placed.some(p => p.name === name) || !!(selected && selected.name === name);
       button.classList.toggle('dragged', !!drag && drag.moved && drag.name === name);
-      button.innerHTML = `<svg viewBox="0 0 ${box} ${box}"><g transform="translate(${(box - w * S) / 2} ${(box - h * S) / 2})">${pieceSvg(shapes[name])}</g></svg>`;
+      button.innerHTML = `<svg viewBox="0 0 ${box} ${box}"><g transform="translate(${(box - w * S) / 2} ${(box - h * S) / 2})">${pieceSvg(shapes[name], name === tapped && !button.disabled ? 'selected' : '')}</g></svg>`;
     });
+    drawTrayMirror();
   }
 
-  // Buttons beside the selected piece. They stay put while it turns, so they can be tapped repeatedly.
-  function drawMenu() {
-    $('menu').hidden = !selected;
-    if (!selected || selected.menu) return;
-    selected.menu = true;
-    const reach = Math.max(...sizeOf(shapes[selected.name])) / 2 + .85;
-    const y = selected.y - reach > -.6 ? selected.y - reach : Math.min(selected.y + reach, ROWS - .3);
-    const x = Math.min(Math.max(selected.x, 1.4), COLS - 1.4);
-    $('menu').style.left = `${(x * S + M) / (COLS * S + 2 * M) * 100}%`;
-    $('menu').style.top = `${(y * S + M) / (ROWS * S + 2 * M) * 100}%`;
+  // Shows the last turn as a movement; `how` is rotate or mirror.
+  function animateTurn(element, how) {
+    if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate({ transform: [how === mirror ? 'scaleX(-1)' : 'rotate(-90deg)', 'none'] }, { duration: how === mirror ? 240 : 160, easing: 'ease-out' });
+  }
+
+  function turnInTray(name, how) {
+    shapes[name] = how(shapes[name]);
+    tapped = name;
+    drawTray();
+    animateTurn($('piece-' + name).firstChild, how);
+  }
+
+  function drawTrayMirror() {
+    const button = tapped && $('piece-' + tapped);
+    $('flip').hidden = !button || button.disabled || !!(drag && drag.moved);
+    if ($('flip').hidden) return;
+    $('flip').style.left = `${button.offsetLeft + button.offsetWidth - 6}px`;
+    $('flip').style.top = `${button.offsetTop + 6}px`;
+  }
+
+  // Stays in one place, close to the piece in all its orientations, until the piece is moved.
+  function drawBoardMirror() {
+    $('mirror').hidden = !selected;
+    if (!selected || selected.mirrorPlaced) return;
+    selected.mirrorPlaced = true;
+    const thickness = Math.min(...sizeOf(shapes[selected.name]));
+    const distance = thickness === 1 ? .9 : thickness / 2 + .05; // the long piece has no corner near its centre
+    const x = Math.min(selected.x + distance, COLS + .05), y = Math.max(selected.y - distance, -.05);
+    $('mirror').style.left = `${(x * S + M) / (COLS * S + 2 * M) * 100}%`;
+    $('mirror').style.top = `${(y * S + M) / (ROWS * S + 2 * M) * 100}%`;
   }
 
   const pieces = n => `${n} ${n === 1 ? 'kostku' : n < 5 ? 'kostky' : 'kostek'}`;
@@ -237,7 +261,7 @@
     const { candidates, done, lift } = situation(), blocked = help && !looseCells() && lift.length > 0;
     drawBoard(blocked ? lift : []);
     drawTray();
-    drawMenu();
+    drawBoardMirror();
     $('help').setAttribute('aria-checked', help);
     $('status').classList.toggle('bad', blocked);
     $('status').classList.toggle('done', done && !note);
@@ -254,7 +278,6 @@
       $('level' + count).setAttribute('aria-pressed', count === given);
       $('level' + count).disabled = count > 0 && !!solving;
     }
-    $('undo').disabled = !history.length;
     $('tip').hidden = tipSeen;
     save();
   }
@@ -296,7 +319,7 @@
     const cells = cellsOf(placed.find(p => p.name === name).ids);
     const middle = k => (Math.min(...cells.map(c => c[k])) + Math.max(...cells.map(c => c[k])) + 1) / 2;
     shapes[name] = normalize(cells);
-    selected = { name, x: middle(1), y: middle(0), before: placed, changed: false, loose: null };
+    selected = { name, x: middle(1), y: middle(0), before: placed, loose: null };
     render();
   }
 
@@ -321,23 +344,22 @@
 
   function turnSelected(how) {
     if (!selected) return;
-    if (!selected.changed) { history.push(selected.before); selected.changed = true; }
     fresh = null;
     shapes[selected.name] = how(shapes[selected.name]);
     settle(1.2);
+    if (selected) animateTurn($('board').querySelector('.selected, .loose'), how);
   }
 
   // A piece that does not fit goes back to where it was.
   function deselect() {
     if (!selected) return;
-    if (selected.loose) placed = history.pop();
+    if (selected.loose) placed = selected.before;
     selected = null;
     render();
   }
 
   function change(next, newPiece = null) {
     selected = null;
-    history.push(placed);
     placed = next;
     fresh = newPiece;
     painted = [];
@@ -389,7 +411,6 @@
     $('day').innerHTML = Array.from({ length: days }, (_, i) => `<option value="${i + 1}">${i + 1}.</option>`).join('');
     [$('month').value, $('day').value, $('weekday').value] = labels;
     placed = pieces;
-    history = [];
     painted = [];
     selected = null;
     fresh = null;
@@ -440,9 +461,9 @@
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
       drag.moved = true;
-      if (selected && selected.loose) placed = history.pop();
+      if (selected && selected.loose) placed = selected.before;
       selected = null;
-      drawMenu();
+      drawBoardMirror();
       drag.before = placed;
       $('tray').classList.toggle('target', !!drag.fromBoard);
       placed = placed.filter(p => p.name !== drag.name);
@@ -479,16 +500,18 @@
       if (cancelled) return render();
       if (target) { place(name, target); if (!isDone()) select(name); } else if (x > 0 && y > 0 && x < COLS && y < ROWS) {
         // Dropped on the board where it does not fit: leave it there to be turned or moved.
-        history.push(before);
         tipSeen = true;
-        selected = { name, x, y, before, changed: true, loose: null };
+        selected = { name, x, y, before, loose: null };
         settle(.9);
       } else if (before.some(p => p.name === name)) change(before.filter(p => p.name !== name));
       else render();
     } else if (cancelled) render();
-    else if (!fromBoard) { shapes[name] = rotate(shapes[name]); drawTray(); }
-    else if (selected && selected.name === name) turnSelected(rotate);
-    else { deselect(); select(name); }
+    else if (!fromBoard) turnInTray(name, rotate);
+    else {
+      if (!selected || selected.name !== name) { deselect(); select(name); }
+      lastTap = { x, y, time: performance.now() };
+      turnSelected(rotate);
+    }
   }
 
   let paint = null; // { x, y } of the last point while drawing
@@ -512,7 +535,10 @@
     if (drag || paint || e.button) return;
     const i = cellAt(e.clientX, e.clientY);
     const loose = selected && selected.loose && { name: selected.name, ids: selected.loose.map(([r, c]) => r * COLS + c) };
-    const piece = loose && loose.ids.includes(i) ? loose : placed.find(p => p.ids.includes(i));
+    // Tapping the same spot keeps turning the piece, even if it has turned away from under the finger.
+    const again = selected && lastTap && performance.now() - lastTap.time < 1500 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    const piece = again ? loose || placed.find(p => p.name === selected.name)
+      : loose && loose.ids.includes(i) ? loose : placed.find(p => p.ids.includes(i));
     $('board').setPointerCapture(e.pointerId);
     if (piece && piece.given) return deselect();
     if (piece) {
@@ -550,7 +576,7 @@
     button.addEventListener('pointermove', e => { if (drag && drag.name === name) moveDrag(e); });
     button.addEventListener('pointerup', () => { if (drag && drag.name === name) endDrag(false); });
     button.addEventListener('pointercancel', () => { if (drag && drag.name === name) endDrag(true); });
-    button.addEventListener('click', e => { if (e.detail === 0) { shapes[name] = rotate(shapes[name]); drawTray(); } }); // keyboard
+    button.addEventListener('click', e => { if (e.detail === 0) turnInTray(name, rotate); }); // keyboard
     $('tray').append(button);
   });
 
@@ -572,13 +598,13 @@
     button.addEventListener('click', () => { if (performance.now() - last > 700) action(); });
   }
 
-  // Any touch outside the board closes the selection (undo handles it itself).
-  document.addEventListener('pointerdown', e => { endParty(); if (!e.target.closest('#stage, #undo')) deselect(); }, true);
-  onTap('turn', () => turnSelected(rotate));
+  // Any touch outside the board closes the selection.
+  document.addEventListener('pointerdown', e => { endParty(); if (!e.target.closest('#stage')) deselect(); if (!e.target.closest('#traybox')) { if (tapped) { tapped = null; drawTray(); } } }, true);
+  onTap('flip', () => turnInTray(tapped, mirror));
   onTap('mirror', () => turnSelected(mirror));
   onTap('help', () => setHelp(!help));
   onTap('add', () => { deselect(); addOrLift(); });
-  onTap('undo', () => { if (selected && selected.loose) return deselect(); selected = null; placed = history.pop(); fresh = null; painted = []; note = ''; render(); });
+
 
   // Four tiles, more of them filled the more pieces are already laid; each starts the game again.
   $('levels').innerHTML = LEVELS.map(([count, name], filled) => {
