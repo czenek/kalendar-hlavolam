@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalendářový hlavolam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<style>
+  /* One column: the date is the headline, then the board, one row of actions and the tray of pieces.
+     The board is a real wooden object, so it looks the same in both themes. */
+  :root {
+    --bg: #e4e6e5; --fg: #25211e; --muted: #5f605d; --line: #b9bdba; --surface: #f4f5f4;
+    --accent: #1d5f63; --on-accent: #ffffff; --bad: #a92f22;
+    --frame: #7b4a26; --field: #f3e9d8; --cell: #dfd0b6; --ink: #7d4217;
+    --piece: #b0733c; --edge: #4f2c14; --new: #d9a050; --wrong: #c9604c; --ghost: #1d5f63;
+    --font: Jost, Futura, "Century Gothic", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #1b1e1e; --fg: #ece9e4; --muted: #a3a7a4; --line: #454b4a; --surface: #282c2c;
+    --accent: #7cc4c0; --on-accent: #10201f; --bad: #f08d7d; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #1b1e1e; --fg: #ece9e4; --muted: #a3a7a4; --line: #454b4a; --surface: #282c2c;
+    --accent: #7cc4c0; --on-accent: #10201f; --bad: #f08d7d; color-scheme: dark }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--bg); color: var(--fg); font: 17px/1.35 var(--font); }
+  main { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-height: 46px; padding: 0 14px; -webkit-user-select: none; user-select: none; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  h1 { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  h1 select { appearance: none; -webkit-appearance: none; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; padding: 4px 0; cursor: pointer; field-sizing: content; }
+  h1 option { background: var(--surface); color: var(--fg); font-size: 1rem; }
+  #today { margin-left: auto; min-height: 38px; font-size: 1rem; font-weight: 400; }
+
+  #board { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #board text { text-anchor: middle; dominant-baseline: central; font-family: var(--font); font-weight: 600; fill: var(--ink); pointer-events: none; }
+  #board .covered { opacity: .38; }
+  .piece .side { fill: var(--edge); stroke: var(--edge); }
+  .piece .top { fill: var(--piece); stroke: var(--piece); }
+  .piece.new .top { fill: var(--new); stroke: var(--new); }
+  .piece.wrong .top { fill: var(--wrong); stroke: var(--wrong); }
+  .piece.preview { opacity: .55; }
+  .piece.selected .side { stroke: var(--ghost); fill: var(--ghost); stroke-width: 30; transform: none; }
+  .piece.loose { opacity: .8; }
+  .piece.loose .side { stroke: var(--wrong); fill: var(--wrong); stroke-width: 30; transform: none; }
+  .piece path { stroke-linejoin: round; }
+
+  #stage { position: relative; }
+  #menu { position: absolute; z-index: 5; display: flex; gap: 6px; transform: translate(-50%, -50%); }
+  #menu button { width: 50px; height: 50px; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 10px rgb(0 0 0 / .35); touch-action: manipulation; }
+  .icon { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  #status { margin: 0; min-height: 1.35em; text-align: center; font-variant-numeric: tabular-nums; }
+  #status.bad { color: var(--bad); font-weight: 500; }
+  .controls { display: flex; gap: 8px; }
+  .controls > button { flex: none; width: 50px; padding: 0; display: grid; place-items: center; }
+  .modes { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: var(--line); }
+  .modes button { min-height: 40px; border: 0; background: none; padding: 0; }
+  .modes button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+  #add { width: 100%; min-height: 54px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
+  #tip { margin: 0; color: var(--muted); }
+  #tray.target { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
+  #tray { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  #tray button { border: 0; background: none; padding: 0; aspect-ratio: 1; touch-action: none; cursor: grab; }
+  #tray button svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+  #tray button:disabled { opacity: .13; cursor: default; }
+  #tray button.dragged { opacity: .2; }
+  #ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 20; overflow: visible; filter: drop-shadow(0 6px 6px rgb(0 0 0 / .35)); }
+  @media (min-width: 560px) { #tray { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>
+    <select id="weekday" aria-label="Den v týdnu"></select>
+    <select id="day" aria-label="Den"></select>
+    <select id="month" aria-label="Měsíc"></select>
+    <button id="today">Dnes</button>
+  </h1>
+  <div id="stage">
+    <svg id="board" viewBox="0 0 752 512" role="img" aria-label="Deska s kostkami"></svg>
+    <div id="menu" hidden>
+      <button id="turn" aria-label="Otočit" title="Otočit"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.500M20 3.500v5h-5"/></svg></button>
+      <button id="mirror" aria-label="Převrátit" title="Převrátit"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="modes" role="group" aria-label="Mód">
+      <button id="modePlay">Hraní</button>
+      <button id="modeSolve">Řešení</button>
+    </div>
+    <button id="undo" aria-label="Zpět" title="Zpět"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12"/></svg></button>
+    <button id="clear" aria-label="Smazat" title="Smazat"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+  </div>
+  <p id="tip">Přetáhni na desku, klepnutím otočíš. Nebo kostku na desce nakresli.</p>
+  <div id="tray"></div>
+  <p id="status" role="status"></p>
+  <button id="add"></button>
+</main>
+<script src="solver.js"></script>
+<script src="game.js"></script>
+<script>
+  const { BOARD, ROWS, COLS, PIECES, MONTHS, WEEKDAYS, labelsForDate } = Puzzle;
+  const { TRAY_ORDER, identify, solveInSteps, matching, piecesToLift, suggest } = Game;
+  const MONTH_NAMES = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+  const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const WEEKDAY_NAMES = { Po: 'Pondělí', Út: 'Úterý', St: 'Středa', Čt: 'Čtvrtek', Pá: 'Pátek', So: 'Sobota', Ne: 'Neděle' };
+  const S = 80, M = 16; // cell size and frame width in board units
+  const board = BOARD.flat();
+  const $ = id => document.getElementById(id);
+
+  let labels;                       // the three visible cells: [month, day, weekday]
+  let placed = [];                  // [{ name, ids }] in the order they were placed
+  let history = [];                 // previous values of `placed` for undo
+  let solutions = [], solving = 0;  // solving = running timer id, 0 when all solutions are known
+  let fresh = null;                 // name of the piece added by the last hint
+  let painted = [], note = '';      // cells being drawn by finger, one-off message
+  let preview = null, drag = null;
+  let tipSeen = false;
+  let solveMode = true;             // false = playing: no checks, counts or hints
+  // Selected piece: { name, x, y (centre in cells), before (placed at selection), changed, loose }.
+  // loose = cells it lies over when it does not fit; it is then not in `placed`.
+  let selected = null;
+  const shapes = {};                // current orientation of each piece as [row, column] cells
+
+  const isFree = i => board[i] !== null && board[i] !== undefined && !labels.includes(board[i]) && !placed.some(p => p.ids.includes(i));
+
+  // ---------- Shapes ----------
+  function normalize(cells) {
+    const r0 = Math.min(...cells.map(c => c[0])), c0 = Math.min(...cells.map(c => c[1]));
+    return cells.map(([r, c]) => [r - r0, c - c0]);
+  }
+  const rotate = cells => normalize(cells.map(([r, c]) => [c, -r]));
+  const mirror = cells => normalize(cells.map(([r, c]) => [r, -c]));
+  const cellsOf = ids => ids.map(i => [Math.floor(i / COLS), i % COLS]);
+  const sizeOf = cells => [Math.max(...cells.map(c => c[0])) + 1, Math.max(...cells.map(c => c[1])) + 1];
+  TRAY_ORDER.forEach(name => {
+    shapes[name] = normalize(PIECES[name].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c]] : []))));
+  });
+
+  // Rounded wooden piece with a darker side below it.
+  function pieceSvg(cells, className = '') {
+    const D = 13, has = (r, c) => cells.some(x => x[0] === r && x[1] === c);
+    const box = (r, c, h, w) => `M${c * S + D} ${r * S + D}h${w * S - 2 * D}v${h * S - 2 * D}h${2 * D - w * S}z`;
+    let d = '';
+    for (const [r, c] of cells) {
+      const right = has(r, c + 1), down = has(r + 1, c);
+      d += box(r, c, 1, right ? 2 : 1);
+      if (down) d += box(r, c, 2, 1);
+      if (right && down && has(r + 1, c + 1)) d += box(r, c, 2, 2);
+    }
+    return `<g class="piece ${className}"><path class="side" d="${d}" stroke-width="20" transform="translate(0 4)"/><path class="top" d="${d}" stroke-width="18" transform="translate(0 -2)"/></g>`;
+  }
+
+  // ---------- Drawing ----------
+  function drawBoard(wrong) {
+    let s = `<rect width="${COLS * S + 2 * M}" height="${ROWS * S + 2 * M}" rx="26" fill="var(--frame)"/><g transform="translate(${M} ${M})">`;
+    board.forEach((label, i) => {
+      if (label === null) return;
+      const x = i % COLS * S, y = Math.floor(i / COLS) * S, chosen = labels.includes(label);
+      s += `<rect x="${x}" y="${y}" width="${S + .5}" height="${S + .5}" fill="var(${chosen ? '--field' : '--cell'})"/>`;
+      if (painted.includes(i)) s += `<rect x="${x + 6}" y="${y + 6}" width="${S - 12}" height="${S - 12}" rx="10" fill="var(--new)"/>`;
+      s += `<text class="${chosen ? '' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
+    });
+    const active = p => selected && p.name === selected.name;
+    for (const p of [...placed.filter(p => !active(p)), ...placed.filter(active)]) {
+      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.name === fresh ? 'new' : '') + (active(p) ? ' selected' : ''));
+    }
+    if (selected && selected.loose) s += pieceSvg(selected.loose, 'new loose');
+    if (preview) s += pieceSvg(cellsOf(preview), 'preview');
+    $('board').innerHTML = s + '</g>';
+  }
+
+  function drawTray() {
+    TRAY_ORDER.forEach((name, i) => {
+      const button = $('tray').children[i], [h, w] = sizeOf(shapes[name]), box = 5 * S;
+      button.disabled = placed.some(p => p.name === name) || !!(selected && selected.name === name);
+      button.classList.toggle('dragged', !!drag && drag.moved && drag.name === name);
+      button.innerHTML = `<svg viewBox="0 0 ${box} ${box}"><g transform="translate(${(box - w * S) / 2} ${(box - h * S) / 2})">${pieceSvg(shapes[name])}</g></svg>`;
+    });
+  }
+
+  // Buttons beside the selected piece. They stay put while it turns, so they can be tapped repeatedly.
+  function drawMenu() {
+    $('menu').hidden = !selected;
+    if (!selected || selected.menu) return;
+    selected.menu = true;
+    const reach = Math.max(...sizeOf(shapes[selected.name])) / 2 + .85;
+    const y = selected.y - reach > -.6 ? selected.y - reach : Math.min(selected.y + reach, ROWS - .3);
+    const x = Math.min(Math.max(selected.x, 1.4), COLS - 1.4);
+    $('menu').style.left = `${(x * S + M) / (COLS * S + 2 * M) * 100}%`;
+    $('menu').style.top = `${(y * S + M) / (ROWS * S + 2 * M) * 100}%`;
+  }
+
+  const pieces = n => `${n} ${n === 1 ? 'kostku' : n < 5 ? 'kostky' : 'kostek'}`;
+
+  const looseCells = () => selected && selected.loose;
+
+  function situation() {
+    const candidates = matching(solutions, placed), done = placed.length === TRAY_ORDER.length;
+    return { candidates, done, lift: solving || candidates.length ? [] : piecesToLift(solutions, placed) };
+  }
+
+  function render() {
+    const { candidates, done, lift } = situation(), blocked = solveMode && !looseCells() && lift.length > 0;
+    drawBoard(blocked ? lift : []);
+    drawTray();
+    drawMenu();
+    $('modePlay').setAttribute('aria-pressed', !solveMode);
+    $('modeSolve').setAttribute('aria-pressed', solveMode);
+    $('status').classList.toggle('bad', blocked);
+    $('status').textContent = note || (done ? 'Hotovo!'
+      : !solveMode || looseCells() ? ''
+      : solving ? 'Počítám…'
+      : blocked ? 'Takhle už to nevyjde.'
+      : `${candidates.length} řešení`);
+    $('add').hidden = !solveMode;
+    $('add').textContent = blocked ? `Zvednout ${pieces(lift.length)}` : 'Přidat kostku';
+    $('add').disabled = done || !!solving;
+    $('undo').disabled = !history.length;
+    $('clear').disabled = !placed.length;
+    $('tip').hidden = tipSeen;
+    save();
+  }
+
+  // ---------- State ----------
+  function select(name) {
+    const cells = cellsOf(placed.find(p => p.name === name).ids);
+    const middle = k => (Math.min(...cells.map(c => c[k])) + Math.max(...cells.map(c => c[k])) + 1) / 2;
+    shapes[name] = normalize(cells);
+    selected = { name, x: middle(1), y: middle(0), before: placed, changed: false, loose: null };
+    render();
+  }
+
+  // Puts the selected piece, in its current orientation, as close to its centre as possible.
+  function settle(limit) {
+    const { name, x, y, before } = selected, cells = shapes[name], [h, w] = sizeOf(cells);
+    placed = before.filter(p => p.name !== name);
+    const ids = snap(cells, x - w / 2, y - h / 2, limit);
+    selected.loose = null;
+    if (ids) placed = [...placed, { name, ids: ids.sort((a, b) => a - b) }];
+    else {
+      const r = Math.min(Math.max(Math.round(y - h / 2), 0), ROWS - h), c = Math.min(Math.max(Math.round(x - w / 2), 0), COLS - w);
+      selected.loose = cells.map(([cr, cc]) => [r + cr, c + cc]);
+    }
+    painted = [];
+    note = '';
+    render();
+  }
+
+  function turnSelected(how) {
+    if (!selected) return;
+    if (!selected.changed) { history.push(selected.before); selected.changed = true; }
+    fresh = null;
+    shapes[selected.name] = how(shapes[selected.name]);
+    settle(1.2);
+  }
+
+  // A piece that does not fit goes back to where it was.
+  function deselect() {
+    if (!selected) return;
+    if (selected.loose) placed = history.pop();
+    selected = null;
+    render();
+  }
+
+  function change(next, newPiece = null) {
+    selected = null;
+    history.push(placed);
+    placed = next;
+    fresh = newPiece;
+    painted = [];
+    note = '';
+    render();
+  }
+
+  function place(name, ids) {
+    tipSeen = true;
+    shapes[name] = normalize(cellsOf(ids));
+    change([...placed.filter(p => p.name !== name), { name, ids: [...ids].sort((a, b) => a - b) }]);
+  }
+
+  function addOrLift() {
+    const { candidates, lift } = situation();
+    if (lift.length) return change(placed.filter(p => !lift.includes(p)));
+    const piece = suggest(candidates, placed);
+    if (!piece) return;
+    shapes[piece.name] = normalize(cellsOf(piece.ids));
+    change([...placed, piece], piece.name);
+  }
+
+  function setMode(solve) {
+    solveMode = solve;
+    fresh = null;
+    note = '';
+    render();
+  }
+
+  function solveDate() {
+    clearTimeout(solving);
+    solutions = [];
+    const steps = solveInSteps(labels);
+    const run = () => {
+      const start = performance.now();
+      let step;
+      do step = steps.next(); while (!step.done && performance.now() - start < 40);
+      if (step.done) { solutions = step.value; solving = 0; render(); } else solving = setTimeout(run, 0);
+    };
+    solving = setTimeout(run, 0);
+  }
+
+  function setDate(next, pieces = []) {
+    const month = MONTHS.indexOf(next[0]), days = MONTH_DAYS[month];
+    labels = [next[0], String(Math.min(+next[1], days)), next[2]];
+    $('day').innerHTML = Array.from({ length: days }, (_, i) => `<option value="${i + 1}">${i + 1}.</option>`).join('');
+    [$('month').value, $('day').value, $('weekday').value] = labels;
+    placed = pieces;
+    history = [];
+    painted = [];
+    selected = null;
+    fresh = null;
+    note = '';
+    solveDate();
+    render();
+  }
+
+  // Remembers today's work, so that locking the phone does not lose it.
+  const stamp = () => new Date().toDateString();
+  function save() {
+    try { localStorage.setItem('game', JSON.stringify({ stamp: stamp(), labels, placed, tipSeen })); localStorage.setItem('mode', solveMode ? 'solve' : 'play'); } catch (e) { /* storage unavailable */ }
+  }
+  function load() {
+    try {
+      solveMode = localStorage.getItem('mode') !== 'play';
+      const saved = JSON.parse(localStorage.getItem('game'));
+      tipSeen = !!saved.tipSeen;
+      if (saved.stamp === stamp() && saved.labels.every(l => board.includes(l)) && saved.placed.every(p => identify(p.ids) === p.name)) return saved;
+    } catch (e) { /* nothing usable saved */ }
+    return null;
+  }
+
+  // ---------- Dragging and drawing ----------
+  function toBoard(x, y) {
+    const box = $('board').getBoundingClientRect(), scale = box.width / (COLS * S + 2 * M);
+    return { x: ((x - box.left) / scale - M) / S, y: ((y - box.top) / scale - M) / S, cell: S * scale };
+  }
+  function cellAt(x, y) {
+    const p = toBoard(x, y), c = Math.floor(p.x), r = Math.floor(p.y);
+    return r < 0 || c < 0 || r >= ROWS || c >= COLS || BOARD[r][c] === null ? -1 : r * COLS + c;
+  }
+
+  // Closest free spot for a shape whose top left corner is at (x, y) in board cells.
+  function snap(cells, x, y, limit = .9) {
+    let best = null, bestDistance = limit;
+    for (let r = Math.floor(y) - 1; r <= Math.floor(y) + 2; r++) for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 2; c++) {
+      const distance = Math.hypot(r - y, c - x);
+      if (distance >= bestDistance) continue;
+      if (!cells.every(([cr, cc]) => r + cr >= 0 && r + cr < ROWS && c + cc >= 0 && c + cc < COLS && isFree((r + cr) * COLS + c + cc))) continue;
+      best = cells.map(([cr, cc]) => (r + cr) * COLS + c + cc);
+      bestDistance = distance;
+    }
+    return best;
+  }
+
+  function moveDrag(e) {
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+      drag.moved = true;
+      if (selected && selected.loose) placed = history.pop();
+      selected = null;
+      drawMenu();
+      drag.before = placed;
+      $('tray').classList.toggle('target', !!drag.fromBoard);
+      placed = placed.filter(p => p.name !== drag.name);
+      const { cell } = toBoard(0, 0), [h, w] = sizeOf(drag.cells);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = 'ghost';
+      svg.setAttribute('viewBox', `0 0 ${w * S} ${h * S}`);
+      svg.setAttribute('width', w * cell);
+      svg.setAttribute('height', h * cell);
+      svg.innerHTML = pieceSvg(drag.cells, 'new');
+      document.body.append(svg);
+      drag.ghost = svg;
+      // From the tray, hold the piece above the finger so that it stays visible.
+      if (!drag.grip) drag.grip = { x: w * cell / 2, y: e.pointerType === 'mouse' ? h * cell / 2 : (h + .6) * cell };
+      drawTray();
+    }
+    const left = e.clientX - drag.grip.x, top = e.clientY - drag.grip.y, at = toBoard(left, top);
+    drag.ghost.style.transform = `translate(${left}px, ${top}px)`;
+    const [h, w] = sizeOf(drag.cells);
+    drag.x = at.x + w / 2; // from now on the centre of the piece in board cells
+    drag.y = at.y + h / 2;
+    const next = snap(drag.cells, at.x, at.y);
+    if (String(next) !== String(preview) || !drag.drawn) { preview = next; drag.drawn = true; drawBoard([]); }
+  }
+
+  function endDrag(cancelled) {
+    const { name, moved, before, ghost, fromBoard, x, y } = drag, target = preview;
+    drag = null;
+    preview = null;
+    $('tray').classList.remove('target');
+    if (moved) {
+      ghost.remove();
+      placed = before;
+      if (cancelled) return render();
+      if (target) { place(name, target); select(name); } else if (x > 0 && y > 0 && x < COLS && y < ROWS) {
+        // Dropped on the board where it does not fit: leave it there to be turned or moved.
+        history.push(before);
+        tipSeen = true;
+        selected = { name, x, y, before, changed: true, loose: null };
+        settle(.9);
+      } else if (before.some(p => p.name === name)) change(before.filter(p => p.name !== name));
+      else render();
+    } else if (cancelled) render();
+    else if (!fromBoard) { shapes[name] = rotate(shapes[name]); drawTray(); }
+    else if (selected && selected.name === name) turnSelected(rotate);
+    else { deselect(); select(name); }
+  }
+
+  let paint = null; // { x, y } of the last point while drawing
+  function paintCell(i) {
+    if (i < 0 || !isFree(i) || painted.includes(i) || painted.length >= 5) return;
+    const touches = painted.some(j => Math.abs(Math.floor(i / COLS) - Math.floor(j / COLS)) + Math.abs(i % COLS - j % COLS) === 1);
+    painted = touches ? [...painted, i] : [i];
+    note = '';
+  }
+  function endPaint() {
+    paint = null;
+    if (painted.length < 5) return;
+    const name = identify(painted);
+    if (name && !placed.some(p => p.name === name)) return place(name, painted);
+    note = name ? 'Tahle kostka už na desce je.' : 'Taková kostka v sadě není.';
+    painted = [];
+    render();
+  }
+
+  $('board').addEventListener('pointerdown', e => {
+    if (drag || paint || e.button) return;
+    const i = cellAt(e.clientX, e.clientY);
+    const loose = selected && selected.loose && { name: selected.name, ids: selected.loose.map(([r, c]) => r * COLS + c) };
+    const piece = loose && loose.ids.includes(i) ? loose : placed.find(p => p.ids.includes(i));
+    $('board').setPointerCapture(e.pointerId);
+    if (piece) {
+      const all = cellsOf(piece.ids), r0 = Math.min(...all.map(c => c[0])), c0 = Math.min(...all.map(c => c[1])), at = toBoard(e.clientX, e.clientY);
+      shapes[piece.name] = normalize(all);
+      drag = { name: piece.name, cells: shapes[piece.name], x: e.clientX, y: e.clientY, fromBoard: true, grip: { x: (at.x - c0) * at.cell, y: (at.y - r0) * at.cell } };
+      return;
+    }
+    paint = { x: e.clientX, y: e.clientY, waiting: !!selected };
+    if (selected) return deselect(); // a tap beside the piece only closes the selection
+    if (painted.includes(i)) painted = painted.filter(j => j !== i); else paintCell(i);
+    render();
+  });
+  $('board').addEventListener('pointermove', e => {
+    if (drag) return moveDrag(e);
+    if (!paint) return;
+    const count = painted.length, steps = Math.ceil(Math.hypot(e.clientX - paint.x, e.clientY - paint.y) / 8);
+    if (!steps || (paint.waiting && steps < 2)) return;
+    for (let k = 1; k <= steps; k++) paintCell(cellAt(paint.x + (e.clientX - paint.x) * k / steps, paint.y + (e.clientY - paint.y) * k / steps));
+    paint = { x: e.clientX, y: e.clientY };
+    if (painted.length !== count) render();
+  });
+  $('board').addEventListener('pointerup', () => { if (drag) endDrag(false); else if (paint) endPaint(); });
+  $('board').addEventListener('pointercancel', () => { if (drag) endDrag(true); else { paint = null; painted = []; render(); } });
+
+  TRAY_ORDER.forEach(name => {
+    const button = document.createElement('button');
+    button.id = 'piece-' + name;
+    button.setAttribute('aria-label', `Kostka ${name}, otočit`);
+    button.addEventListener('pointerdown', e => {
+      if (drag || e.button || button.disabled) return;
+      button.setPointerCapture(e.pointerId);
+      drag = { name, cells: shapes[name], x: e.clientX, y: e.clientY };
+    });
+    button.addEventListener('pointermove', e => { if (drag && drag.name === name) moveDrag(e); });
+    button.addEventListener('pointerup', () => { if (drag && drag.name === name) endDrag(false); });
+    button.addEventListener('pointercancel', () => { if (drag && drag.name === name) endDrag(true); });
+    button.addEventListener('click', e => { if (e.detail === 0) { shapes[name] = rotate(shapes[name]); drawTray(); } }); // keyboard
+    $('tray').append(button);
+  });
+
+  // ---------- Controls ----------
+  $('weekday').innerHTML = [...WEEKDAYS.slice(1), WEEKDAYS[0]].map(w => `<option value="${w}">${WEEKDAY_NAMES[w]}</option>`).join('');
+  $('month').innerHTML = MONTHS.map((m, i) => `<option value="${m}">${MONTH_NAMES[i]}</option>`).join('');
+  for (const id of ['weekday', 'day', 'month']) $(id).onchange = () => setDate([$('month').value, $('day').value, $('weekday').value]);
+  onTap('today', () => setDate(labelsForDate(new Date())));
+  // Reacts when the finger lifts: browsers may drop the click that follows a drag.
+  // A click without a preceding touch (keyboard, screen reader) works too.
+  function onTap(id, action) {
+    const button = $(id);
+    let last = -Infinity;
+    button.addEventListener('pointerup', e => {
+      if (e.button || button.disabled || !button.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+      last = performance.now();
+      action();
+    });
+    button.addEventListener('click', () => { if (performance.now() - last > 700) action(); });
+  }
+
+  // Any touch outside the board closes the selection (undo handles it itself).
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#stage, #undo')) deselect(); }, true);
+  onTap('turn', () => turnSelected(rotate));
+  onTap('mirror', () => turnSelected(mirror));
+  onTap('modePlay', () => setMode(false));
+  onTap('modeSolve', () => setMode(true));
+  onTap('add', () => { deselect(); addOrLift(); });
+  onTap('undo', () => { if (selected && selected.loose) return deselect(); selected = null; placed = history.pop(); fresh = null; painted = []; note = ''; render(); });
+  onTap('clear', () => { deselect(); change([]); });
+
+  const saved = load();
+  setDate(saved ? saved.labels : labelsForDate(new Date()), saved ? saved.placed : []);
+</script>
+</body>
+</html>
