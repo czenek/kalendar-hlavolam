@@ -66,7 +66,6 @@
   #board.adding .fresh { animation: drop .35s cubic-bezier(.3, 1.3, .6, 1); }
   @keyframes drop { from { transform: translateY(-70px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #board.dealing .given, #board.adding .fresh { animation: none; } #levels button, #levels span { transition: none; } }
-  #status.done { font-size: 1.5rem; font-weight: 600; color: var(--accent); }
 
   #stage { position: relative; }
   /* The mirror button sits beside the selected piece, on the board and in the tray alike. */
@@ -76,14 +75,15 @@
 
   #status { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   #status.bad { color: var(--bad); font-weight: 500; }
-  #levels { display: flex; padding: 3px; border-radius: 12px; background: var(--line); }
+  /* Colored like the board, so it looks the same in both themes; the chosen level is white. */
+  #levels { display: flex; padding: 3px; border-radius: 12px; background: var(--cell); color: var(--ink); }
   #levels button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; transition: flex-grow .2s ease-out; }
   #levels span { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .2s ease-out, opacity .2s, margin .2s; }
   #levels [aria-pressed="true"] { flex-grow: 2.6; }
   #levels [aria-pressed="true"] span { max-width: 6em; margin-left: 9px; opacity: 1; font-weight: 500; }
-  #levels button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
-  #levels svg { display: block; flex: none; width: 24px; height: 24px; fill: var(--fg); fill-opacity: .16; }
-  #levels .filled { fill: var(--piece); fill-opacity: 1; }
+  #levels button[aria-pressed="true"] { background: #f4f5f4; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+  #levels svg { display: block; flex: none; width: 24px; height: 24px; overflow: visible; fill: var(--given); stroke: var(--given-edge); }
+  #levels .filled { fill: var(--piece); stroke: var(--piece); }
   .helprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; }
   #help { flex: none; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 10px; }
   #help i { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; transition: background .15s; }
@@ -287,9 +287,7 @@
     drawBoardMirror();
     $('help').setAttribute('aria-checked', help);
     $('status').classList.toggle('bad', blocked);
-    $('status').classList.toggle('done', done && !note);
-    $('status').textContent = note || (done ? 'Hotovo!'
-      : !help || looseCells() ? ''
+    $('status').textContent = note || (done || !help || looseCells() ? ''
       : solving ? 'Počítám…'
       : `${candidates.length} řešení`);
     if (!done) shown = 1;
@@ -655,7 +653,8 @@
   onTap('add', () => { deselect(); if (isDone()) showAnother(); else addOrLift(); });
 
 
-  // Brown tiles stand for the pieces left to the player, brown like those in the tray: more of them, harder task.
+  // The tiles have the colors of the pieces: dark ones are left to the player, light ones are already laid.
+  // More dark tiles, harder task.
   // Each button starts the game again.
   $('levels').innerHTML = LEVELS.map(([count, name], level) => {
     const tiles = [[0, 13], [13, 13], [0, 0], [13, 0]].map(([x, y], i) => `<rect class="${i <= level ? 'filled' : ''}" x="${x}" y="${y}" width="11" height="11" rx="2.5"/>`).join('');

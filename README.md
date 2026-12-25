@@ -14,7 +14,8 @@ Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server 
   The arrows around **Dnes** move by one day, the weekday included; the nearest year in which the date falls on
   that weekday decides whether February has 29 days.
 - **Levels** (tiles below the board, from the easiest to the hardest) start the game again with 5, 3, 2 or 0 pieces
-  already laid (Lehká, Střední, Těžká, Nejtěžší); the more brown tiles, the more is left to the player.
+  already laid (Lehká, Střední, Těžká, Nejtěžší). Dark tiles stand for the
+  pieces left to the player, light ones for those already laid.
   Laid pieces are faded and fixed. Tapping the current level removes only your own pieces; tapping it again
   deals a new task.
 - **Nápověda** (off by default) shows the number of remaining solutions, and **Přidat kostku** adds
