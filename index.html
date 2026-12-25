@@ -39,6 +39,7 @@
 
   #board { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
   #board text { text-anchor: middle; dominant-baseline: central; font-family: var(--font); font-weight: 600; fill: var(--ink); pointer-events: none; }
+  #board .date { transform-box: fill-box; transform-origin: center; }
   #board .covered { opacity: .38; }
   .piece .side { fill: var(--edge); stroke: var(--edge); }
   .piece .top { fill: var(--piece); stroke: var(--piece); }
@@ -194,7 +195,7 @@
       const x = i % COLS * S, y = Math.floor(i / COLS) * S, chosen = labels.includes(label);
       s += `<rect x="${x}" y="${y}" width="${S + .5}" height="${S + .5}" fill="var(${chosen ? '--field' : '--cell'})"/>`;
       if (painted.includes(i)) s += `<rect x="${x + 6}" y="${y + 6}" width="${S - 12}" height="${S - 12}" rx="10" fill="var(--new)"/>`;
-      s += `<text class="${chosen ? '' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
+      s += `<text class="${chosen ? 'date' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
     });
     const active = p => selected && p.name === selected.name;
     for (const p of [...placed.filter(p => !active(p)), ...placed.filter(active)]) {
@@ -290,7 +291,7 @@
   }
 
   // ---------- Celebration ----------
-  // Pieces shimmer in pastel colors, only when the last one was placed by hand.
+  // Pieces shimmer in pastel colors and the date pulses, only when the last one was placed by hand.
   const isDone = () => placed.length === TRAY_ORDER.length;
   const PASTELS = ['#f7a8bf', '#fbc08f', '#f8e08a', '#c6e693', '#96dfb6', '#8fdbe6', '#9dc6f6', '#b3b0f4', '#d5a9ef', '#f3a9dc'];
   let partyTimer = 0, shimmer = [];
@@ -318,6 +319,10 @@
       const colors = [own, ...Array.from({ length: 11 }, (_, step) => PASTELS[(i + 3 * step) % PASTELS.length]), own];
       return top.animate({ fill: colors, stroke: colors }, { duration: 6000 });
     });
+    // Meanwhile the visible date pulses.
+    for (const text of $('board').querySelectorAll('.date')) {
+      shimmer.push(text.animate({ transform: ['scale(1)', 'scale(1.28)', 'scale(1)'] }, { duration: 750, iterations: 8, easing: 'ease-in-out' }));
+    }
     partyTimer = setTimeout(endParty, 6100);
   }
 
