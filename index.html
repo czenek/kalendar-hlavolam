@@ -110,7 +110,7 @@
     <button id="mirror" class="mirror" aria-label="Převrátit" title="Převrátit" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
   </div>
   <div id="levels" role="group" aria-label="Začít znovu"></div>
-  <p id="tip">Klepnutím kostku otočíš, tažením ji položíš. Nebo ji na desce nakresli.</p>
+  <p id="tip">Klepnutím kostku vybereš, dalším ji otočíš. Na desku ji přetáhni nebo nakresli.</p>
   <div id="traybox">
     <div id="tray"></div>
     <button id="flip" class="mirror" aria-label="Převrátit" title="Převrátit" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M8.500 7.500 3 17h5.500zM15.500 7.500 21 17h-5.500z"/></svg></button>
@@ -226,6 +226,13 @@
     tapped = name;
     drawTray();
     animateTurn($('piece-' + name).firstChild, how);
+  }
+
+  // The first tap only selects the piece, the next ones turn it.
+  function tapInTray(name) {
+    if (tapped === name) return turnInTray(name, rotate);
+    tapped = name;
+    drawTray();
   }
 
   function drawTrayMirror() {
@@ -506,11 +513,10 @@
       } else if (before.some(p => p.name === name)) change(before.filter(p => p.name !== name));
       else render();
     } else if (cancelled) render();
-    else if (!fromBoard) turnInTray(name, rotate);
+    else if (!fromBoard) tapInTray(name);
     else {
-      if (!selected || selected.name !== name) { deselect(); select(name); }
       lastTap = { x, y, time: performance.now() };
-      turnSelected(rotate);
+      if (selected && selected.name === name) turnSelected(rotate); else { deselect(); select(name); }
     }
   }
 
@@ -567,7 +573,7 @@
   TRAY_ORDER.forEach(name => {
     const button = document.createElement('button');
     button.id = 'piece-' + name;
-    button.setAttribute('aria-label', `Kostka ${name}, otočit`);
+    button.setAttribute('aria-label', `Kostka ${name}, vybrat a otočit`);
     button.addEventListener('pointerdown', e => {
       if (drag || e.button || button.disabled) return;
       button.setPointerCapture(e.pointerId);
@@ -576,7 +582,7 @@
     button.addEventListener('pointermove', e => { if (drag && drag.name === name) moveDrag(e); });
     button.addEventListener('pointerup', () => { if (drag && drag.name === name) endDrag(false); });
     button.addEventListener('pointercancel', () => { if (drag && drag.name === name) endDrag(true); });
-    button.addEventListener('click', e => { if (e.detail === 0) turnInTray(name, rotate); }); // keyboard
+    button.addEventListener('click', e => { if (e.detail === 0) tapInTray(name); }); // keyboard
     $('tray').append(button);
   });
 

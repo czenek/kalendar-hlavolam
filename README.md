@@ -17,10 +17,10 @@ Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server 
 - **Nápověda** (off by default) shows the number of remaining solutions, and **Přidat kostku** adds
   one piece at a time. When the layout cannot be finished, the pieces to lift turn red and the button
   lifts them. With it off there are no checks.
-- **Own pieces**: drag from the tray, or draw the five cells on the board. A tap turns a piece and
-  shows a button at its corner for mirroring it, on the board as well as in the tray. A piece that does
-  not fit stays loose until it is turned or moved; a tap elsewhere puts it back. Drag a piece off the
-  board to remove it.
+- **Own pieces**: drag from the tray, or draw the five cells on the board. The first tap selects a piece
+  and shows a button for mirroring it, further taps turn it, on the board as well as in the tray.
+  A piece that does not fit stays loose until it is turned or moved; a tap elsewhere puts it back.
+  Drag a piece off the board to remove it.
 - Placing the last piece by hand starts a short celebration (not when the button adds it, and not with
   reduced motion turned on in the system).
 - The current layout is remembered in the browser until the end of the day.
