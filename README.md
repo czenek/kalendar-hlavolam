@@ -18,6 +18,8 @@ Open `index.html` in a browser (from WSL: `explorer.exe index.html`). No server 
   board. Tap a placed piece to select it and use the buttons beside it to turn or mirror it (tapping
   it again also turns it). A piece that does not fit stays loose until it is turned or moved.
   Drag a piece off the board to remove it.
+- Placing the last piece by hand starts a short celebration (not when the button adds it, and not with
+  reduced motion turned on in the system).
 - The current layout is remembered in the browser until the end of the day.
 
 ## Files

@@ -49,6 +49,15 @@
   .piece.loose .side { stroke: var(--wrong); fill: var(--wrong); stroke-width: 30; transform: none; }
   .piece path { stroke-linejoin: round; }
 
+  /* Celebration: pieces hop in a wave, the date bounces, confetti flies on a canvas above the page. */
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  #board.party .piece, #board.party .date { transform-box: fill-box; transform-origin: center; }
+  #board.party .piece { animation: hop .6s ease-in-out calc(var(--i) * 70ms) 2; }
+  #board.party .date { animation: bounce .6s ease-in-out 4; }
+  #status.done { font-size: 1.5rem; font-weight: 600; color: var(--accent); }
+  @keyframes hop { 40% { transform: translateY(-16px) rotate(4deg) scale(1.05); } 75% { transform: translateY(3px) rotate(-2deg); } }
+  @keyframes bounce { 50% { transform: scale(1.3); } }
+
   #stage { position: relative; }
   #menu { position: absolute; z-index: 5; display: flex; gap: 6px; transform: translate(-50%, -50%); }
   #menu button { width: 50px; height: 50px; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 10px rgb(0 0 0 / .35); touch-action: manipulation; }
@@ -143,7 +152,7 @@
   });
 
   // Rounded wooden piece with a darker side below it.
-  function pieceSvg(cells, className = '') {
+  function pieceSvg(cells, className = '', order = 0) {
     const D = 13, has = (r, c) => cells.some(x => x[0] === r && x[1] === c);
     const box = (r, c, h, w) => `M${c * S + D} ${r * S + D}h${w * S - 2 * D}v${h * S - 2 * D}h${2 * D - w * S}z`;
     let d = '';
@@ -153,7 +162,7 @@
       if (down) d += box(r, c, 2, 1);
       if (right && down && has(r + 1, c + 1)) d += box(r, c, 2, 2);
     }
-    return `<g class="piece ${className}"><path class="side" d="${d}" stroke-width="20" transform="translate(0 4)"/><path class="top" d="${d}" stroke-width="18" transform="translate(0 -2)"/></g>`;
+    return `<g class="piece ${className}" style="--i:${order}"><path class="side" d="${d}" stroke-width="20" transform="translate(0 4)"/><path class="top" d="${d}" stroke-width="18" transform="translate(0 -2)"/></g>`;
   }
 
   // ---------- Drawing ----------
@@ -164,11 +173,11 @@
       const x = i % COLS * S, y = Math.floor(i / COLS) * S, chosen = labels.includes(label);
       s += `<rect x="${x}" y="${y}" width="${S + .5}" height="${S + .5}" fill="var(${chosen ? '--field' : '--cell'})"/>`;
       if (painted.includes(i)) s += `<rect x="${x + 6}" y="${y + 6}" width="${S - 12}" height="${S - 12}" rx="10" fill="var(--new)"/>`;
-      s += `<text class="${chosen ? '' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
+      s += `<text class="${chosen ? 'date' : 'covered'}" x="${x + S / 2}" y="${y + S / 2 + 2}" font-size="${/^\d/.test(label) ? 40 : 30}">${label}</text>`;
     });
     const active = p => selected && p.name === selected.name;
     for (const p of [...placed.filter(p => !active(p)), ...placed.filter(active)]) {
-      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.name === fresh ? 'new' : '') + (active(p) ? ' selected' : ''));
+      s += pieceSvg(cellsOf(p.ids), (wrong.includes(p) ? 'wrong' : p.name === fresh ? 'new' : '') + (active(p) ? ' selected' : ''), Math.min(...p.ids) % COLS);
     }
     if (selected && selected.loose) s += pieceSvg(selected.loose, 'new loose');
     if (preview) s += pieceSvg(cellsOf(preview), 'preview');
@@ -213,6 +222,7 @@
     $('modePlay').setAttribute('aria-pressed', !solveMode);
     $('modeSolve').setAttribute('aria-pressed', solveMode);
     $('status').classList.toggle('bad', blocked);
+    $('status').classList.toggle('done', done && !note);
     $('status').textContent = note || (done ? 'Hotovo!'
       : !solveMode || looseCells() ? ''
       : solving ? 'Počítám…'
@@ -225,6 +235,69 @@
     $('clear').disabled = !placed.length;
     $('tip').hidden = tipSeen;
     save();
+  }
+
+  // ---------- Celebration ----------
+  // Runs only when the last piece was placed by hand.
+  const isDone = () => placed.length === TRAY_ORDER.length;
+  let partyTimer = 0;
+
+  function endHopping() {
+    clearTimeout(partyTimer);
+    $('board').classList.remove('party');
+  }
+
+  function celebrate() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    endHopping();
+    $('board').classList.add('party');
+    partyTimer = setTimeout(endHopping, 2600);
+    throwConfetti();
+  }
+
+  // Confetti are tiny copies of the pieces, thrown up from both sides of the board.
+  function throwConfetti() {
+    const old = $('confetti');
+    if (old) old.remove();
+    const canvas = document.createElement('canvas'), ratio = Math.min(devicePixelRatio || 1, 2);
+    const width = innerWidth, height = innerHeight, box = $('board').getBoundingClientRect();
+    canvas.id = 'confetti';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    document.body.append(canvas);
+    const ctx = canvas.getContext('2d'), style = getComputedStyle(document.documentElement);
+    const colors = ['--piece', '--new', '--wrong', '--accent', '--field'].map(v => style.getPropertyValue(v).trim());
+    const random = (a, b) => a + Math.random() * (b - a);
+    const bits = Array.from({ length: 90 }, (_, i) => {
+      const left = i % 2 === 0, cells = normalize(PIECES[TRAY_ORDER[i % 10]].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c]] : []))));
+      const [h, w] = sizeOf(cells);
+      return {
+        cells, h, w, color: colors[Math.floor(i / 2) % colors.length], size: random(4, 7), delay: random(0, .7),
+        x: left ? box.left : box.right, y: box.bottom, vx: random(.05, .75) * box.width * (left ? 1 : -1), vy: -random(.75, 1.35) * Math.max(box.bottom, 300) * 1.5,
+        angle: random(0, 6.3), spin: random(-6, 6),
+      };
+    });
+    const start = performance.now(), LENGTH = 4.2;
+    (function frame(now) {
+      const t = Math.max(0, now - start) / 1000;
+      if (t > LENGTH || !canvas.isConnected) return canvas.remove();
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalAlpha = Math.min(1, (LENGTH - t) / .6);
+      for (const b of bits) {
+        const a = t - b.delay;
+        if (a < 0) continue;
+        const slow = (1 - Math.exp(-1.1 * a)) / 1.1; // air resistance
+        ctx.save();
+        ctx.translate(b.x + b.vx * slow, b.y + b.vy * slow + 260 * a * a);
+        ctx.rotate(b.angle + b.spin * a);
+        ctx.fillStyle = b.color;
+        for (const [r, c] of b.cells) ctx.fillRect((c - b.w / 2) * b.size, (r - b.h / 2) * b.size, b.size + .4, b.size + .4);
+        ctx.restore();
+      }
+      requestAnimationFrame(frame);
+    })(start);
   }
 
   // ---------- State ----------
@@ -249,7 +322,10 @@
     }
     painted = [];
     note = '';
+    const finished = isDone() && before.length < TRAY_ORDER.length;
+    if (finished) selected = null;
     render();
+    if (finished) celebrate();
   }
 
   function turnSelected(how) {
@@ -279,9 +355,11 @@
   }
 
   function place(name, ids) {
+    const finished = !isDone();
     tipSeen = true;
     shapes[name] = normalize(cellsOf(ids));
     change([...placed.filter(p => p.name !== name), { name, ids: [...ids].sort((a, b) => a - b) }]);
+    if (finished && isDone()) celebrate();
   }
 
   function addOrLift() {
@@ -407,7 +485,7 @@
       ghost.remove();
       placed = before;
       if (cancelled) return render();
-      if (target) { place(name, target); select(name); } else if (x > 0 && y > 0 && x < COLS && y < ROWS) {
+      if (target) { place(name, target); if (!isDone()) select(name); } else if (x > 0 && y > 0 && x < COLS && y < ROWS) {
         // Dropped on the board where it does not fit: leave it there to be turned or moved.
         history.push(before);
         tipSeen = true;
@@ -502,7 +580,7 @@
   }
 
   // Any touch outside the board closes the selection (undo handles it itself).
-  document.addEventListener('pointerdown', e => { if (!e.target.closest('#stage, #undo')) deselect(); }, true);
+  document.addEventListener('pointerdown', e => { endHopping(); if (!e.target.closest('#stage, #undo')) deselect(); }, true);
   onTap('turn', () => turnSelected(rotate));
   onTap('mirror', () => turnSelected(mirror));
   onTap('modePlay', () => setMode(false));
